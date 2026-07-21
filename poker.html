@@ -1,0 +1,465 @@
+<!DOCTYPE html>  
+<html lang="ko">  
+<head>  
+    <meta charset="UTF-8">  
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">  
+    <meta name="apple-mobile-web-app-capable" content="yes">  
+    <title>프로 5인 텍사스 홀덤</title>  
+    <style>  
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; user-select: none; }  
+        body { background: #080f12; color: white; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; overflow: hidden; }  
+        .poker-table { background: radial-gradient(circle, #134e35 0%, #082116 100%); border: 16px solid #23140a; border-radius: 200px; width: 98vw; max-width: 1000px; height: 600px; position: relative; padding: 15px; box-shadow: inset 0 0 100px rgba(0,0,0,0.9), 0 20px 40px rgba(0,0,0,0.8); }  
+        .player { position: absolute; width: 135px; text-align: center; background: rgba(0,0,0,0.8); padding: 8px; border-radius: 12px; border: 2px solid #333; backdrop-filter: blur(5px); transition: all 0.3s; }  
+        .player.active { border-color: #f1c40f !important; box-shadow: 0 0 20px #f1c40f !important; transform: scale(1.05); }  
+        .player.folded { opacity: 0.3; }  
+        .p0 { bottom: 15px; left: 50%; transform: translateX(-50%); border-color: #2ecc71; background: rgba(5,40,20,0.85); width: 160px; }  
+        .p0.active { transform: translateX(-50%) scale(1.05); }  
+        .p1 { bottom: 180px; left: 15px; }  
+        .p2 { top: 25px; left: 220px; }  
+        .p3 { top: 25px; right: 220px; }  
+        .p4 { bottom: 180px; right: 15px; }  
+        .name { font-weight: bold; font-size: 13px; }  
+        .chips { color: #f1c40f; font-size: 12px; font-weight: bold; margin-top: 2px; }  
+        .action-tag { font-size: 11px; color: #e74c3c; font-weight: bold; height: 16px; margin-top: 2px; }  
+        .cards { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }  
+        .card { width: 42px; height: 60px; background: #fff; border-radius: 6px; color: #111; font-weight: bold; font-size: 14px; display: flex; flex-direction: column; justify-content: space-between; padding: 3px 5px; box-shadow: 0 4px 8px rgba(0,0,0,0.5); }  
+        .card.red { color: #d63031; }  
+        .card.back { background: linear-gradient(135deg, #0984e3, #111); border: 1px solid rgba(255,255,255,0.4); }  
+        .center-board { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: rgba(0,0,0,0.55); padding: 15px; border-radius: 20px; width: 380px; border: 1px solid rgba(255,255,255,0.1); }  
+        .pot-display { font-size: 22px; font-weight: bold; color: #f1c40f; margin-bottom: 8px; }  
+        .community-cards { display: flex; justify-content: center; gap: 6px; height: 64px; }  
+        .community-cards .card { width: 45px; height: 64px; font-size: 15px; }  
+        .status-msg { font-size: 13px; color: #00cec9; margin-top: 8px; font-weight: bold; height: 18px; }  
+        .controls-panel { position: absolute; bottom: 12px; right: 20px; background: rgba(0,0,0,0.85); padding: 12px; border-radius: 15px; border: 1px solid #444; width: 280px; }  
+        .bet-slider-box { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }  
+        .bet-slider-box input[type=range] { flex: 1; }  
+        .bet-val-text { font-size: 13px; font-weight: bold; color: #f1c40f; min-width: 50px; text-align: right; }  
+        .quick-bet-btns { display: flex; gap: 4px; margin-bottom: 8px; }  
+        .quick-bet-btns button { flex: 1; padding: 4px; font-size: 10px; background: #34495e; border: none; border-radius: 4px; color: white; cursor: pointer; }  
+        .main-action-btns { display: flex; gap: 4px; flex-wrap: wrap; }  
+        .main-action-btns button { flex: 1 1 45%; padding: 8px; background: linear-gradient(180deg, #e67e22, #d35400); border: none; color: white; font-weight: bold; border-radius: 6px; font-size: 12px; cursor: pointer; }  
+        .main-action-btns button:disabled { background: #444; color: #888; }  
+        #btn-start { position: absolute; bottom: 20px; left: 20px; padding: 15px 30px; font-size: 16px; background: #27ae60; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; }  
+    </style>  
+</head>  
+<body>  
+  
+<div class="poker-table">  
+    <div class="player p1" id="p1"><div class="name">🤖 AI 알파</div><div class="chips">💰 <span id="chips-1">1000</span></div><div class="action-tag" id="act-1"></div><div class="cards" id="cards-1"></div></div>  
+    <div class="player p2" id="p2"><div class="name">🤖 AI 베타</div><div class="chips">💰 <span id="chips-2">1000</span></div><div class="action-tag" id="act-2"></div><div class="cards" id="cards-2"></div></div>  
+    <div class="player p3" id="p3"><div class="name">🤖 AI 감마</div><div class="chips">💰 <span id="chips-3">1000</span></div><div class="action-tag" id="act-3"></div><div class="cards" id="cards-3"></div></div>  
+    <div class="player p4" id="p4"><div class="name">🤖 AI 델타</div><div class="chips">💰 <span id="chips-4">1000</span></div><div class="action-tag" id="act-4"></div><div class="cards" id="cards-4"></div></div>  
+      
+    <div class="player p0" id="p0">  
+        <div class="name">👤 나 (Player)</div>  
+        <div class="chips">💰 <span id="chips-0">1000</span></div>  
+        <div class="action-tag" id="act-0"></div>  
+        <div class="cards" id="cards-0"></div>  
+    </div>  
+  
+    <div class="center-board">  
+        <div class="pot-display">🏆 POT: <span id="pot">0</span></div>  
+        <div class="community-cards" id="community-cards"></div>  
+        <div class="status-msg" id="status">새 게임을 시작하세요!</div>  
+    </div>  
+  
+    <button id="btn-start" onclick="startHand()">🎮 새 판 시작</button>  
+  
+    <div class="controls-panel">  
+        <div class="bet-slider-box">  
+            <input type="range" id="bet-slider" min="0" max="1000" step="10" oninput="updateBetText()">  
+            <span class="bet-val-text" id="bet-val">0</span>  
+        </div>  
+        <div class="quick-bet-btns">  
+            <button onclick="setQuickBet(0.5)">1/2 POT</button>  
+            <button onclick="setQuickBet(1)">POT</button>  
+            <button onclick="setQuickBet('allin')">ALL-IN</button>  
+        </div>  
+        <div class="main-action-btns">  
+            <button id="btn-fold" onclick="handleUserAction('fold')" disabled>폴드</button>  
+            <button id="btn-check" onclick="handleUserAction('check')" disabled>체크</button>  
+            <button id="btn-call" onclick="handleUserAction('call')" disabled>콜 (<span id="call-amt">0</span>)</button>  
+            <button id="btn-raise" onclick="handleUserAction('raise')" disabled>레이즈/베팅</button>  
+        </div>  
+    </div>  
+</div>  
+  
+<script>  
+const SUITS = ['♠', '♥', '♦', '♣'];  
+const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];  
+  
+let deck = [], communityCards = [];  
+let players = [  
+    { id: 0, name: '나', chips: 1000, hand: [], folded: false, currentBet: 0 },  
+    { id: 1, name: 'AI 알파', chips: 1000, hand: [], folded: false, currentBet: 0 },  
+    { id: 2, name: 'AI 베타', chips: 1000, hand: [], folded: false, currentBet: 0 },  
+    { id: 3, name: 'AI 감마', chips: 1000, hand: [], folded: false, currentBet: 0 },  
+    { id: 4, name: 'AI 델타', chips: 1000, hand: [], folded: false, currentBet: 0 }  
+];  
+  
+let pot = 0, currentMaxBet = 0, phase = 'INIT';  
+let currentTurnIndex = 0;  
+let turnsInPhase = 0;  
+  
+function createDeck() {  
+    deck = [];  
+    for (let s of SUITS) {  
+        for (let r of RANKS) {  
+            deck.push({ suit: s, rank: r, val: RANKS.indexOf(r) + 2 });  
+        }  
+    }  
+    deck.sort(() => Math.random() - 0.5);  
+}  
+  
+function renderCard(card, isBack = false) {  
+    if (!card || isBack) return `<div class="card back"></div>`;  
+    const isRed = card.suit === '♥' || card.suit === '♦';  
+    return `<div class="card ${isRed ? 'red' : ''}"><div>${card.rank}</div><div style="text-align:center;">${card.suit}</div></div>`;  
+}  
+  
+function updateUI() {  
+    document.getElementById('pot').innerText = pot;  
+    players.forEach(p => {  
+        document.getElementById(`chips-${p.id}`).innerText = p.chips;  
+        const el = document.getElementById(`p${p.id}`);  
+        if (p.folded) el.classList.add('folded'); else el.classList.remove('folded');  
+          
+        if (p.id === currentTurnIndex && phase !== 'SHOWDOWN' && phase !== 'INIT') {  
+            el.classList.add('active');  
+        } else {  
+            el.classList.remove('active');  
+        }  
+    });  
+}  
+  
+function updateBetText() {  
+    document.getElementById('bet-val').innerText = document.getElementById('bet-slider').value;  
+}  
+  
+function setQuickBet(type) {  
+    let slider = document.getElementById('bet-slider');  
+    let user = players[0];  
+      
+    if (type === 'allin') {  
+        slider.value = user.chips;  
+    } else if (type === 1) {  
+        slider.value = Math.min(user.chips, Math.max(slider.min, pot));  
+    } else if (type === 0.5) {  
+        slider.value = Math.min(user.chips, Math.max(slider.min, Math.floor(pot / 2)));  
+    }  
+    updateBetText();  
+}  
+  
+function startHand() {  
+    createDeck();  
+    pot = 0; currentMaxBet = 20;  
+    communityCards = [];  
+  
+    players.forEach(p => {  
+        if (p.chips < 20) p.chips = 1000;  
+        p.hand = [deck.pop(), deck.pop()];  
+        p.folded = false;  
+        p.currentBet = 20;  
+        p.chips -= 20;  
+        pot += 20;  
+        document.getElementById(`act-${p.id}`).innerText = "";  
+    });  
+  
+    phase = 'PREFLOP';  
+    currentTurnIndex = 0;  
+    turnsInPhase = 0;  
+  
+    renderBoard();  
+    updateUI();  
+    processTurn();  
+}  
+  
+function processTurn() {  
+    updateUI();  
+  
+    // 남은 플레이어가 1명이면 즉시 승리 처리  
+    let activePlayers = players.filter(p => !p.folded);  
+    if (activePlayers.length === 1) {  
+        showdown();  
+        return;  
+    }  
+  
+    // 한 라운드가 모두 완료되었는지 체크  
+    if (turnsInPhase >= players.length) {  
+        let allMatched = activePlayers.every(p => p.currentBet === currentMaxBet || p.chips === 0);  
+        if (allMatched) {  
+            setTimeout(nextPhase, 600);  
+            return;  
+        }  
+    }  
+  
+    let p = players[currentTurnIndex];  
+  
+    if (p.folded || p.chips <= 0) {  
+        advanceTurn();  
+        return;  
+    }  
+  
+    if (p.id === 0) {  
+        // 플레이어 차례  
+        document.getElementById('status').innerText = "당신의 차례입니다!";  
+        setupUserTurn();  
+    } else {  
+        // AI 차례 (딜레이 추가)  
+        enableControls(false);  
+        document.getElementById('status').innerText = `${p.name} 턴 준비 중...`;  
+        document.getElementById(`act-${p.id}`).innerText = "생각 중...";  
+  
+        setTimeout(() => {  
+            runAIAction(p);  
+            advanceTurn();  
+        }, 1000); // 1초 간격 턴 연출  
+    }  
+}  
+  
+function advanceTurn() {  
+    turnsInPhase++;  
+    currentTurnIndex = (currentTurnIndex + 1) % players.length;  
+    processTurn();  
+}  
+  
+function setupUserTurn() {  
+    let user = players[0];  
+    let diff = currentMaxBet - user.currentBet;  
+    let slider = document.getElementById('bet-slider');  
+    let minBet = diff + 20;  
+      
+    slider.min = Math.min(user.chips, minBet);  
+    slider.max = user.chips;  
+    slider.value = slider.min;  
+    updateBetText();  
+  
+    enableControls(true);  
+}  
+  
+function enableControls(enable) {  
+    let user = players[0];  
+    let diff = currentMaxBet - user.currentBet;  
+  
+    document.getElementById('btn-start').disabled = enable;  
+    document.getElementById('btn-fold').disabled = !enable;  
+    document.getElementById('btn-check').disabled = !enable || (diff > 0);  
+    document.getElementById('btn-call').disabled = !enable || (diff === 0);  
+    document.getElementById('btn-raise').disabled = !enable || (user.chips < diff);  
+      
+    document.getElementById('call-amt').innerText = diff;  
+}  
+  
+function handleUserAction(action) {  
+    let user = players[0];  
+    let diff = currentMaxBet - user.currentBet;  
+  
+    if (action === 'fold') {  
+        user.folded = true;  
+        document.getElementById('act-0').innerText = "FOLD";  
+    } else if (action === 'call') {  
+        let amt = Math.min(user.chips, diff);  
+        user.chips -= amt;  
+        user.currentBet += amt;  
+        pot += amt;  
+        document.getElementById('act-0').innerText = "CALL";  
+    } else if (action === 'raise') {  
+        let raiseAmt = parseInt(document.getElementById('bet-slider').value);  
+        user.chips -= raiseAmt;  
+        user.currentBet += raiseAmt;  
+        currentMaxBet = user.currentBet;  
+        pot += raiseAmt;  
+        document.getElementById('act-0').innerText = `RAISE +${raiseAmt}`;  
+    } else if (action === 'check') {  
+        document.getElementById('act-0').innerText = "CHECK";  
+    }  
+  
+    updateUI();  
+    enableControls(false);  
+    advanceTurn();  
+}  
+  
+function runAIAction(p) {  
+    let diff = currentMaxBet - p.currentBet;  
+    let evalRes = evaluate7Cards([...p.hand, ...communityCards]);  
+    let handPower = evalRes ? evalRes.score : 100;  
+    let rand = Math.random();  
+  
+    if (diff > p.chips) {  
+        if (handPower < 200 && rand < 0.7) {  
+            p.folded = true;  
+            document.getElementById(`act-${p.id}`).innerText = "FOLD";  
+            return;  
+        }  
+    }  
+  
+    if (diff === 0) {  
+        if (handPower > 300 && rand < 0.4) {  
+            let raiseAmt = Math.min(p.chips, 50);  
+            p.chips -= raiseAmt;  
+            p.currentBet += raiseAmt;  
+            currentMaxBet = p.currentBet;  
+            pot += raiseAmt;  
+            document.getElementById(`act-${p.id}`).innerText = `BET +${raiseAmt}`;  
+        } else {  
+            document.getElementById(`act-${p.id}`).innerText = "CHECK";  
+        }  
+    } else {  
+        if (diff > 150 && handPower < 200 && rand < 0.6) {  
+            p.folded = true;  
+            document.getElementById(`act-${p.id}`).innerText = "FOLD";  
+        } else {  
+            let amt = Math.min(p.chips, diff);  
+            p.chips -= amt;  
+            p.currentBet += amt;  
+            pot += amt;  
+            document.getElementById(`act-${p.id}`).innerText = "CALL";  
+        }  
+    }  
+}  
+  
+function nextPhase() {  
+    players.forEach(p => p.currentBet = 0);  
+    currentMaxBet = 0;  
+    turnsInPhase = 0;  
+    currentTurnIndex = 0;  
+  
+    if (phase === 'PREFLOP') {  
+        communityCards = [deck.pop(), deck.pop(), deck.pop()];  
+        phase = 'FLOP';  
+        document.getElementById('status').innerText = "플롭 공개!";  
+    } else if (phase === 'FLOP') {  
+        communityCards.push(deck.pop());  
+        phase = 'TURN';  
+        document.getElementById('status').innerText = "턴 카드 공개!";  
+    } else if (phase === 'TURN') {  
+        communityCards.push(deck.pop());  
+        phase = 'RIVER';  
+        document.getElementById('status').innerText = "마지막 리버 카드 공개!";  
+    } else if (phase === 'RIVER') {  
+        showdown();  
+        return;  
+    }  
+  
+    renderBoard();  
+    processTurn();  
+}  
+  
+function renderBoard() {  
+    document.getElementById('cards-0').innerHTML = players[0].hand.map(c => renderCard(c)).join('');  
+    for (let i = 1; i <= 4; i++) {  
+        document.getElementById(`cards-${i}`).innerHTML = players[i].folded ? '' : renderCard(null, true) + renderCard(null, true);  
+    }  
+    document.getElementById('community-cards').innerHTML = communityCards.map(c => renderCard(c)).join('');  
+}  
+  
+function showdown() {  
+    phase = 'SHOWDOWN';  
+    let bestScore = -1;  
+    let winners = [];  
+  
+    for (let i = 1; i <= 4; i++) {  
+        if (!players[i].folded) {  
+            document.getElementById(`cards-${i}`).innerHTML = players[i].hand.map(c => renderCard(c)).join('');  
+        }  
+    }  
+  
+    players.forEach(p => {  
+        if (!p.folded) {  
+            let res = evaluate7Cards([...p.hand, ...communityCards]);  
+            p.score = res.score;  
+            p.rankName = res.name;  
+  
+            if (res.score > bestScore) {  
+                bestScore = res.score;  
+                winners = [p];  
+            } else if (res.score === bestScore) {  
+                winners.push(p);  
+            }  
+        }  
+    });  
+  
+    let winAmt = Math.floor(pot / winners.length);  
+    winners.forEach(w => w.chips += winAmt);  
+  
+    let winnerText = winners.map(w => `${w.name}(${w.rankName})`).join(', ');  
+    document.getElementById('status').innerText = `🏆 승자: ${winnerText}`;  
+  
+    updateUI();  
+    document.getElementById('btn-start').disabled = false;  
+}  
+  
+function evaluate7Cards(cards) {  
+    if (cards.length < 5) return { score: 0, name: "하이카드" };  
+  
+    let combos = kCombinations(cards, 5);  
+    let bestHand = { score: -1, name: "" };  
+  
+    combos.forEach(c => {  
+        let scoreObj = eval5Cards(c);  
+        if (scoreObj.score > bestHand.score) {  
+            bestHand = scoreObj;  
+        }  
+    });  
+  
+    return bestHand;  
+}  
+  
+function eval5Cards(cards) {  
+    cards.sort((a, b) => b.val - a.val);  
+    let vals = cards.map(c => c.val);  
+    let suits = cards.map(c => c.suit);  
+  
+    let isFlush = suits.every(s => s === suits[0]);  
+    let isStraight = false;  
+  
+    let uniqueVals = [...new Set(vals)];  
+    if (uniqueVals.length === 5) {  
+        if (vals[0] - vals[4] === 4) isStraight = true;  
+        if (vals[0] === 14 && vals[1] === 5 && vals[2] === 4 && vals[3] === 3 && vals[2] === 2) {  
+            isStraight = true;  
+            vals = [5, 4, 3, 2, 1];  
+        }  
+    }  
+  
+    let counts = {};  
+    vals.forEach(v => counts[v] = (counts[v] || 0) + 1);  
+    let countArr = Object.values(counts).sort((a, b) => b - a);  
+  
+    let topVal = vals[0];  
+  
+    if (isStraight && isFlush) {  
+        if (topVal === 14) return { score: 9000, name: "로열 스트레이트 플러시" };  
+        return { score: 8000 + topVal, name: "스트레이트 플러시" };  
+    }  
+    if (countArr[0] === 4) return { score: 7000 + getCountKey(counts, 4), name: "포카드" };  
+    if (countArr[0] === 3 && countArr[1] === 2) return { score: 6000 + getCountKey(counts, 3), name: "풀하우스" };  
+    if (isFlush) return { score: 5000 + topVal, name: "플러시" };  
+    if (isStraight) return { score: 4000 + topVal, name: "스트레이트" };  
+    if (countArr[0] === 3) return { score: 3000 + getCountKey(counts, 3), name: "트리플" };  
+    if (countArr[0] === 2 && countArr[1] === 2) return { score: 2000 + topVal, name: "투페어" };  
+    if (countArr[0] === 2) return { score: 1000 + getCountKey(counts, 2), name: "원페어" };  
+  
+    return { score: topVal, name: "하이카드 " + cards[0].rank };  
+}  
+  
+function getCountKey(counts, target) {  
+    return parseInt(Object.keys(counts).find(k => counts[k] === target) || 0);  
+}  
+  
+function kCombinations(set, k) {  
+    if (k > set.length || k <= 0) return [];  
+    if (k === set.length) return [set];  
+    if (k === 1) return set.map(e => [e]);  
+  
+    let comps = [];  
+    for (let i = 0; i < set.length - k + 1; i++) {  
+        let head = set.slice(i, i + 1);  
+        let tailComps = kCombinations(set.slice(i + 1), k - 1);  
+        tailComps.forEach(tc => comps.push(head.concat(tc)));  
+    }  
+    return comps;  
+}  
+</script>  
+</body>  
+</html>  
